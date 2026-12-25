@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { conditionColor, conditionsScore, snowColor } from '../lib/conditions.js'
 import ScoreBadge from './ScoreBadge.js'
 import LiftStatusCard from './LiftStatusCard.js'
@@ -154,7 +155,7 @@ export default function ResortDetail({ featured, resorts, liftStatus, roadCondit
           <div className="overflow-x-auto">
           <div className="divide-y divide-line-2 min-w-[580px]">
             {resorts.map(resort => (
-              <div key={resort.id} className="flex items-center gap-6 px-6 py-4 hover:bg-surface-2 cursor-pointer transition-colors">
+              <Link key={resort.id} href={`/resort/${resort.id}`} className="flex items-center gap-6 px-6 py-4 hover:bg-surface-2 transition-colors">
                 <div className={`w-2 h-2 rounded-full flex-shrink-0 ${conditionColor(resort.weather.snowDepth)}`} />
                 <div className="w-44 flex-shrink-0">
                   <div className="text-sm font-bold text-ink">{resort.name}</div>
@@ -185,7 +186,7 @@ export default function ResortDetail({ featured, resorts, liftStatus, roadCondit
                     </div>
                   ))}
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
           </div>
