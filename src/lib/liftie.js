@@ -21,6 +21,22 @@ function normalizeStats(lifts) {
   }
 }
 
+// Map Vail/FR.TerrainStatusFeed numeric or string Status to normalized status.
+// Observed: Stevens Pass uses 1=Open, 0=Closed; Whistler uses 3=Open.
+function normalizeVailStatus(status) {
+  if (typeof status === 'string') {
+    const s = status.toLowerCase()
+    if (s === 'open') return 'open'
+    if (s === 'onhold') return 'hold'
+    if (s === 'scheduled') return 'scheduled'
+    return 'closed'
+  }
+  if (status === 1) return 'open'
+  if (status === 2) return 'hold'
+  if (status === 3) return 'open'
+  return 'closed'
+}
+
 async function fetchMtnPowder(feedId) {
   const res = await fetch(`https://mtnpowder.com/feed/${feedId}/lifts`, {
     headers: { Accept: 'application/json' },
@@ -51,10 +67,48 @@ async function fetchMtBachelor() {
   )
 }
 
-// Resorts with direct JSON APIs — no scraping service needed
+// Scrapes FR.TerrainStatusFeed JSON embedded in Vail resort conditions pages.
+// Used for Stevens Pass and Whistler Blackcomb.
+async function fetchVailTerrainFeed(pageUrl) {
+  const res = await fetch(pageUrl, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
+      Accept: 'text/html',
+    },
+    next: { revalidate: 300 },
+  })
+  if (!res.ok) return null
+  const html = await res.text()
+
+  const match = html.match(/FR\.TerrainStatusFeed = (\{.+?\});?\s*\n/s)
+  if (!match) return null
+
+  let data
+  try {
+    data = JSON.parse(match[1])
+  } catch {
+    return null
+  }
+
+  if (!data.IsSuccessful || !Array.isArray(data.Lifts)) return null
+
+  return normalizeStats(
+    data.Lifts.map(lift => ({
+      name: lift.Name,
+      status: normalizeVailStatus(lift.Status),
+    }))
+  )
+}
+
 const FETCHERS = {
   'crystal-mountain': () => fetchMtnPowder(80),
   'mtbachelor': fetchMtBachelor,
+  'stevens': () => fetchVailTerrainFeed(
+    'https://www.stevenspass.com/the-mountain/mountain-conditions/lift-and-terrain-status.aspx'
+  ),
+  'whistler-blackcomb': () => fetchVailTerrainFeed(
+    'https://www.whistlerblackcomb.com/the-mountain/mountain-conditions/terrain-and-lift-status.aspx'
+  ),
 }
 
 export async function getLiftStatus(slug) {
